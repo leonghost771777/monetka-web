@@ -339,3 +339,13 @@ p.empty { padding: 18px 0; }
 .pin-pad button { width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font-size: 26px; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pin-pad button:active { background: var(--accent); color: #3f2418; }
 @media (max-height: 640px) { .lock { justify-content: flex-start; } .lock img { display: none; } .pin-pad { gap: 8px 20px; } .pin-pad button { height: 60px; width: 60px; justify-self: center; } }
+
+/* Кредиты: график по месяцам */
+.l-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.l-row > span { flex: 0 0 46%; font-size: 14px; color: var(--muted, #b8ab98); }
+.l-row .wide-input { margin: 0; }
+#l-even[hidden], #l-custom[hidden] { display: none; }
+select.wide-input { appearance: none; }
+
+select.wide-input { flex: 1; min-width: 0; margin: 0; padding: 14px 12px; color: inherit; font: inherit; }
+.chips:has(select) { gap: 10px; flex-wrap: nowrap; }

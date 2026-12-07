@@ -1,7 +1,7 @@
 'use strict';
 
 const KEY = 'monetka.v1';
-const VERSION = '1.4m';
+const VERSION = '1.5m';
 const DEVELOPER = 'Дрейк';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
