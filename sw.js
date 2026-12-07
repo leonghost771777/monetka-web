@@ -1,7 +1,7 @@
 // Хранит файлы приложения на телефоне, чтобы оно открывалось без интернета.
 // Данные пользователя лежат в localStorage и этого файла не касаются.
-const CACHE = 'monetka-1.3m-2';
-const FILES = ['./', 'index.html', 'styles.css', 'icons.js', 'sounds.js', 'pin.js', 'credit.js', 'app.js', 'icon.webp',
+const CACHE = 'monetka-1.4m';
+const FILES = ['./', 'index.html', 'styles.css', 'icons.js', 'sounds.js', 'pin.js', 'credit.js', 'loans.js', 'app.js', 'icon.webp',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', event => {

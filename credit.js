@@ -100,6 +100,25 @@ function reminderList(now = new Date()) {
       for (const n of a.remind.before) add(parseDate(a.grace), n, n ? `${when[n]} закончится льготный период` : 'сегодня заканчивается льготный период');
     }
   }
+  // Кредиты: платежи, которые ещё предстоит внести. Последний платёж — тот, что закроет кредит.
+  if (state.loansOn) {
+    const when = { 3: 'через 3 дня', 1: 'завтра', 0: 'сегодня' };
+    for (const l of state.loans) {
+      if (!l.remind.on || !l.monthly || loanRemaining(l) <= 0) continue;
+      const [hours, minutes] = l.remind.time.split(':').map(Number);
+      const dues = loanDues(l);
+      let left = Math.ceil(loanRemaining(l) / l.monthly);
+      for (let i = 0; i < 14 && left > 0; i++) {
+        const date = monthDay(now.getFullYear(), now.getMonth() + i, l.day);
+        if (date < startOfDay(now) || dues.has(dateValue(date.getTime()))) continue;
+        left--;
+        for (const n of l.remind.before) {
+          const at = new Date(date.getFullYear(), date.getMonth(), date.getDate() - n, hours, minutes).getTime();
+          if (at > now.getTime()) list.push({ at, title: 'Монетка', text: `${l.name}: ${when[n]} платёж по кредиту` });
+        }
+      }
+    }
+  }
   // iPhone хранит не больше 64 запланированных уведомлений.
   return list.sort((x, y) => x.at - y.at).slice(0, 60);
 }

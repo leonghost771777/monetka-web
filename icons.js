@@ -49,6 +49,7 @@ const UI_ICONS = {
   chart: '<path d="M5 20v-6M12 20V5M19 20V10"/>',
   gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  loan: '<path d="M4 20h16M6 20v-9m4 9v-9m4 9v-9m4 9v-9M3 10l9-6 9 6z"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3 10h18M7 15h4"/>',

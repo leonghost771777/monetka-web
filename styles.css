@@ -68,7 +68,7 @@ main::-webkit-scrollbar, .sheet::-webkit-scrollbar { display: none; }
 h1 { font-size: 24px; font-weight: 650; margin-bottom: 14px; }
 h2 { font-size: 14px; font-weight: 600; color: var(--muted); }
 
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
+.tabs { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); border-top: 1px solid var(--line); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
 .tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; font-size: 11px; color: var(--muted); }
 .tabs button.on { color: var(--text); }
 .tabs button.on svg { background: var(--accent); color: #3f2418; border-radius: 12px; width: 48px; padding: 2px 12px; }
@@ -119,6 +119,23 @@ h2 { font-size: 14px; font-weight: 600; color: var(--muted); }
 .holdable { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .holdable::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -3px; height: 3px; border-radius: 3px; background: var(--brand); transform: scaleX(0); opacity: 0; pointer-events: none; }
 .holdable.holding::after { transform: scaleX(1); opacity: .7; transition: transform 1.25s linear .25s, opacity 0s .25s; }
+
+/* Кредиты */
+.loan { cursor: pointer; }
+.loan-sum { text-align: center; }
+.loan-sum .big { font-size: 30px; font-weight: 700; margin: 2px 0; }
+.pbar { height: 7px; border-radius: 5px; background: var(--soft); overflow: hidden; margin: 8px 0 6px; }
+.pbar i { display: block; height: 100%; background: var(--in); border-radius: 5px; transition: width .4s; }
+.pay-line { margin-top: 8px; }
+.chip.pay { background: var(--accent); color: #3f2418; font-weight: 600; border-color: transparent; }
+.num { transition: filter .3s; }
+.blurred .num { filter: blur(8px); user-select: none; }
+.ln { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mu { color: var(--muted); font-size: 12.5px; }
+.hist { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 9px 4px; border-top: 1px solid var(--line); text-align: left; }
+.hist > span { display: flex; flex-direction: column; font-size: 14px; }
+.hist small { color: var(--muted); font-size: 12px; }
+#loans-private { margin-bottom: 12px; }
 
 /* Меню счёта */
 .menu-sum { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 10px; }
@@ -267,12 +284,14 @@ input.big-input { width: 100%; font-size: 22px; text-align: center; padding: 14p
 p.empty { padding: 18px 0; }
 .day { margin-bottom: 14px; }
 .day-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 4px 6px; }
-.op { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-bottom: 0; }
-.op:first-of-type { border-radius: 16px 16px 0 0; }
-.op:last-of-type { border-radius: 0 0 16px 16px; border-bottom: 1px solid var(--line); }
-.op:only-of-type { border-radius: 16px; }
-.day .day-head + .op { border-radius: 16px 16px 0 0; }
-.day .day-head + .op:last-child { border-radius: 16px; }
+.opw { position: relative; overflow: hidden; background: var(--out); border: 1px solid var(--line); border-bottom: 0; user-select: none; -webkit-user-select: none; }
+.opw:last-child { border-bottom: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+.day-head + .opw { border-radius: 16px 16px 0 0; }
+.day-head + .opw:last-child { border-radius: 16px; }
+.op { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; background: var(--surface); position: relative; touch-action: pan-y; transition: transform .18s ease-out; }
+.op-del { position: absolute; right: 16px; top: 0; bottom: 0; display: flex; align-items: center; gap: 6px; color: #fff; font-size: 13px; font-weight: 600; }
+.op-del svg { width: 20px; height: 20px; }
+.swipe-hint { text-align: center; margin: 0 0 8px; }
 .op > i { display: flex; color: var(--muted); }
 .op > span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
 .op small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

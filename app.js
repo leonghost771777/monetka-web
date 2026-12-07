@@ -1,7 +1,7 @@
 'use strict';
 
 const KEY = 'monetka.v1';
-const VERSION = '1.3m';
+const VERSION = '1.4m';
 const DEVELOPER = 'Дрейк';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -34,6 +34,9 @@ function defaults() {
     theme: 'system',
     sound: true,
     blurred: false,
+    loansOn: false,
+    loansBlurred: false,
+    loans: [],
     accounts: [],
     cats: list([
       ['c-fuel', 'Бензин', 'fuel'], ['c-food', 'Продукты', 'cart'], ['c-cafe', 'Кафе', 'cafe'], ['c-bus', 'Транспорт', 'bus'],
@@ -93,12 +96,15 @@ function normalize(raw) {
     theme: ['light', 'dark'].includes(raw.theme) ? raw.theme : 'system',
     sound: raw.sound !== false,
     blurred: !!raw.blurred,
+    loansOn: !!raw.loansOn,
+    loansBlurred: !!raw.loansBlurred,
+    loans: (Array.isArray(raw.loans) ? raw.loans : []).map(makeLoan),
     accounts,
     cats,
     sources: raw.sources.map(item),
     ops: raw.ops
       .filter(o => ['expense', 'income', 'start', 'transfer', 'adjust'].includes(o.type) && Number.isFinite(o.amount) && Number.isFinite(o.ts))
-      .map(o => ({ id: String(o.id), type: o.type, amount: Math.round(o.amount), acc: acc(o.acc), to: acc(o.to), ref: String(o.ref || ''), note: String(o.note || '').slice(0, 60), ts: o.ts }))
+      .map(o => ({ id: String(o.id), type: o.type, amount: Math.round(o.amount), acc: acc(o.acc), to: acc(o.to), ref: String(o.ref || ''), note: String(o.note || '').slice(0, 60), ts: o.ts, loan: String(o.loan || ''), due: day(o.due) }))
   };
 }
 
@@ -180,19 +186,22 @@ let editMode = false;
 let shownExtra = null;
 
 function render() {
+  if (tab === 'loans' && !state.loansOn) tab = 'home';
   const editing = tab === 'home' && editMode;
   $('#trash').classList.remove('show', 'over');
   const screen = $('#screen');
   screen.className = editing ? `${tab} editing` : tab;
-  ({ home: renderHome, stats: renderStats, settings: renderSettings })[tab](screen);
+  ({ home: renderHome, stats: renderStats, loans: renderLoans, settings: renderSettings })[tab](screen);
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
 
 function initTabs() {
-  const meta = { home: ['wallet', 'Главная'], stats: ['chart', 'Статистика'], settings: ['gear', 'Настройки'] };
+  const meta = { home: ['wallet', 'Главная'], stats: ['chart', 'Статистика'], loans: ['loan', 'Кредиты'], settings: ['gear', 'Настройки'] };
+  const order = ['home', ...(state.loansOn ? ['loans'] : []), 'stats', 'settings'];
+  const bar = $('#tabs');
+  bar.style.setProperty('--n', order.length);
+  bar.innerHTML = order.map(k => `<button data-tab="${k}">${icon(meta[k][0])}<span>${meta[k][1]}</span></button>`).join('');
   $$('#tabs button').forEach(b => {
-    const [ic, label] = meta[b.dataset.tab];
-    b.innerHTML = `${icon(ic)}<span>${label}</span>`;
     b.onclick = () => { tab = b.dataset.tab; editMode = false; $('#screen').scrollTop = 0; render(); };
   });
 }
@@ -535,7 +544,7 @@ function toast(text, undo) {
 
 /* ---------- Операция: трата, доход, перевод ---------- */
 
-function openOpSheet({ type, ref = '', op = null, to = null, from = null }) {
+function openOpSheet({ type, ref = '', op = null, to = null, from = null, loan = null, due = '', amount: preset = 0, title: heading = '' }) {
   const lastBase = state.twoAccounts && localStorage.getItem('monetka.acc') === 'cash' ? 'cash' : 'card';
   const sign = op && op.amount < 0 ? -1 : 1;
   const pickCat = type === 'expense' && !ref && !op; // категория ещё не выбрана
@@ -544,7 +553,7 @@ function openOpSheet({ type, ref = '', op = null, to = null, from = null }) {
     ref: op ? op.ref : ref || (type === 'income' ? first(state.sources) : pickCat ? first(state.cats) : ''),
     acc: op ? op.acc : from || (type === 'transfer' ? 'card' : lastBase),
     to: op ? op.to : to || accountChoices().find(a => a !== 'card') || 'cash',
-    text: op ? String(Math.abs(op.amount) / 100).replace('.', ',') : '',
+    text: op ? String(Math.abs(op.amount) / 100).replace('.', ',') : preset ? String(preset / 100).replace('.', ',') : '',
     note: op ? op.note : '',
     date: dateValue(op ? op.ts : Date.now())
   };
@@ -555,7 +564,7 @@ function openOpSheet({ type, ref = '', op = null, to = null, from = null }) {
     const items = state[listName].filter(i => !i.hidden || i.id === draft.ref);
     const current = state[listName].find(i => i.id === draft.ref);
     const title = {
-      expense: current ? current.name : 'Трата',
+      expense: heading || (current ? current.name : 'Трата'),
       income: op ? 'Пополнение' : 'Добавить деньги',
       transfer: 'Перевод',
       start: 'Начальный баланс'
@@ -590,7 +599,7 @@ function openOpSheet({ type, ref = '', op = null, to = null, from = null }) {
       $('#amount').innerHTML = `<span class="${draft.text ? '' : 'zero'}">${shown}</span> ₽`;
       const ok = $('#ok');
       ok.disabled = amount() <= 0;
-      const verb = op ? 'Сохранить' : { expense: 'Потратить', income: 'Добавить', transfer: 'Перевести' }[type];
+      const verb = op ? 'Сохранить' : loan ? 'Оплатить' : { expense: 'Потратить', income: 'Добавить', transfer: 'Перевести' }[type];
       ok.textContent = amount() > 0 ? `${verb} ${money(amount())}` : verb;
     };
 
@@ -610,7 +619,7 @@ function openOpSheet({ type, ref = '', op = null, to = null, from = null }) {
       if (amount() <= 0) return;
       const data = {
         type, amount: amount() * sign, acc: draft.acc, to: type === 'transfer' ? draft.to : 'card',
-        ref: draft.ref, note: draft.note.trim(),
+        ref: draft.ref, note: draft.note.trim(), loan: op ? op.loan || '' : loan || '', due: op ? op.due || '' : due,
         ts: op && dateValue(op.ts) === draft.date ? op.ts : withDate(draft.date || dateValue(Date.now()), op ? op.ts : Date.now())
       };
       if (type !== 'transfer' && isBase(draft.acc)) localStorage.setItem('monetka.acc', draft.acc);
@@ -1032,6 +1041,7 @@ function renderStats(root) {
     </section>
 
     <div class="section-head"><h2>История${filterName ? `: ${esc(filterName)}` : ''}</h2>${stats.filter ? '<button class="link" id="reset">Показать всё</button>' : ''}</div>
+    ${days.size ? '<p class="hint swipe-hint">Смахните запись влево, чтобы удалить</p>' : ''}
     ${days.size ? [...days].map(([k, list]) => {
       const net = list.reduce((s, o) => s + (o.type === 'income' ? o.amount : o.type === 'expense' ? -o.amount : 0), 0);
       return `<div class="day"><div class="day-head"><span>${dayTitle(parseDate(k))}</span><span>${net ? money(net, true) : ''}</span></div>${list.map(opRow).join('')}</div>`;
@@ -1060,9 +1070,57 @@ function renderStats(root) {
   $$('.share', root).forEach(b => b.onclick = () => { stats.filter = stats.filter === b.dataset.ref ? null : b.dataset.ref; again(); });
   if ($('#reset')) $('#reset').onclick = () => { stats.filter = null; again(); };
   if ($('#more')) $('#more').onclick = () => { stats.limit += 60; again(); };
+  $$('.opw', root).forEach(enableSwipe);
   $$('.op', root).forEach(r => r.onclick = () => {
     const op = state.ops.find(o => o.id === r.dataset.id);
     openOpSheet({ type: op.type, op });
+  });
+}
+
+// Свайп влево удаляет запись: баланс и статистика пересчитываются сами.
+let swipedAt = 0;
+function enableSwipe(wrap) {
+  const row = $('.op', wrap);
+  row.addEventListener('click', e => {
+    if (Date.now() - swipedAt > 350) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+  wrap.addEventListener('pointerdown', down => {
+    if (down.button !== 0) return;
+    let dx = 0, active = false;
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    const move = e => {
+      if (e.pointerId !== down.pointerId) return;
+      dx = e.clientX - down.clientX;
+      if (!active) {
+        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - down.clientY) * 1.5) return;
+        active = true;
+        row.style.transition = 'none';
+      }
+      row.style.transform = `translateX(${Math.min(0, dx)}px)`;
+    };
+    const end = e => {
+      if (e.pointerId !== down.pointerId) return;
+      stop();
+      if (!active) return;
+      swipedAt = Date.now();
+      row.style.transition = '';
+      if (e.type === 'pointercancel' || dx > -Math.min(110, wrap.offsetWidth * 0.35)) { row.style.transform = ''; return; }
+      row.style.transform = 'translateX(-105%)';
+      const op = state.ops.find(o => o.id === row.dataset.id);
+      setTimeout(() => {
+        commit(() => { state.ops = state.ops.filter(o => o !== op); });
+        toast('Запись удалена, баланс пересчитан', () => commit(() => state.ops.push(op)));
+      }, 180);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   });
 }
 
@@ -1074,15 +1132,17 @@ function opRow(o) {
   else {
     item = list.find(i => i.id === o.ref) || { name: 'Без категории', icon: 'dots' };
     cls = o.type === 'income' ? 'in' : 'out';
+    const loan = o.loan && state.loans.find(l => l.id === o.loan);
+    if (loan) item = { ...item, name: `Кредит: ${loan.name}` };
     value = money(o.type === 'income' ? o.amount : -o.amount, true);
   }
   const time = new Date(o.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const acc = (state.twoAccounts || state.accounts.length) && (o.type === 'income' || o.type === 'expense') ? ` · ${esc(accName(o.acc))}` : '';
-  return `<button class="op" data-id="${esc(o.id)}">
+  return `<div class="opw"><div class="op-del">${icon('trash')}<span>Удалить</span></div><button class="op" data-id="${esc(o.id)}">
     <i>${icon(item.icon)}</i>
     <span><span>${esc(item.name)}</span><small>${time}${acc}${o.note ? ` · ${esc(o.note)}` : ''}</small></span>
     <b class="${cls}">${value}</b>
-  </button>`;
+  </button></div>`;
 }
 
 /* ---------- Настройки ---------- */
@@ -1103,6 +1163,11 @@ function renderSettings(root) {
     <section class="card">
       <button class="switch-row" id="sound" role="switch" aria-checked="${state.sound}">
         <span><b>Звуки</b><small>При трате и пополнении</small></span><i class="switch"></i>
+      </button>
+    </section>
+    <section class="card">
+      <button class="switch-row" id="loans-on" role="switch" aria-checked="${state.loansOn}">
+        <span><b>Кредиты</b><small>Отдельная вкладка с выплатами</small></span><i class="switch"></i>
       </button>
     </section>
     <section class="card">
@@ -1130,6 +1195,12 @@ function renderSettings(root) {
     render();
     if (state.sound) playSound('income');
   };
+  $('#loans-on').onclick = () => {
+    state.loansOn = !state.loansOn;
+    save();
+    initTabs();
+    render();
+  };
   const newPin = message => setupPin(() => { pinBypass = false; render(); toast(message); }, closePin);
   if ($('#pin-set')) $('#pin-set').onclick = () => newPin('Пин-код установлен');
   if ($('#pin-change')) $('#pin-change').onclick = () => confirmPin(() => newPin('Пин-код изменён'));
@@ -1153,7 +1224,7 @@ function renderSettings(root) {
     try {
       state = normalize(JSON.parse(await file.text()));
       state.onboarded = true;
-      save(); applyTheme(); render();
+      save(); applyTheme(); initTabs(); render();
       toast('Данные восстановлены');
     } catch { toast('Этот файл не похож на копию «Монетки»'); }
   };
@@ -1164,7 +1235,7 @@ function renderSettings(root) {
     state = defaults();
     syncReminders();
     tab = 'home';
-    applyTheme(); render(); showWelcome();
+    applyTheme(); initTabs(); render(); showWelcome();
   });
 }
 
@@ -1239,6 +1310,7 @@ function fillDemo() {
   add('expense', 1, 2500, 'c-fuel');
   state.ops = ops;
   state.accounts = [];
+  state.loans = [];
   state.onboarded = true;
   save();
 }
